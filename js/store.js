@@ -162,12 +162,17 @@ export function monthPeriod(offset = 0) {
 // Рухи в/з банки Монобанку — це «відклав», а не дохід/витрата
 export const isJar = o => /банк[уиі]\s*«|зняття банки|^Поповнення «|^На «|^З «/i.test(o.note || '') && o.src !== 'manual';
 const inP = (o, p) => o.date >= p.start && (!p.end || o.date <= p.end);
+// Перекази на свої картки/банки (з опису Моно)
+export const OWN = /^(з|на|від)\s+(чорн|біл|гривнев|доларов|євро|долар|своєї|власн|банк|картки\s*\*)|банк[уиі]\s*«|зняття банки|між (своїми|власними)|^поповнення «/i;
+export const mainAccounts = () => S.accounts.filter(a => a.main && !a.archived);
 export function monthStats(p) {
+  const mains = mainAccounts();
+  if (mains.length) return mainStats(p, mains);
   let inc = 0, spent = 0, saved = 0; const cats = {};
   const m = S.settings.mono || {}; // рахунки-банки Моно: рух уже видно на картці, тут не дублюємо
   const jars = new Set(Object.entries(m.cards || {}).filter(([cid, a]) => a && m.info?.accounts?.find(x => x.id === cid)?.type === 'jar').map(([, a]) => a));
   for (const o of S.ops) {
-    if (!inP(o, p) || o.src === 'saldo' || jars.has(o.acc)) continue; // історія Saldo — лише для балансів, місяць рахуємо з Моно і ручних записів
+    if (!inP(o, p) || o.src === 'saldo' || jars.has(o.acc)) continue;
     const a = accById(o.acc); if (!a) continue;
     const v = toUAH(o.amt, a.currency);
     if (o.type !== 'init' && o.type !== 'adjust' && isJar(o)) saved -= v;
@@ -175,7 +180,34 @@ export function monthStats(p) {
     else if (o.type === 'expense') { spent -= v; const c = o.cat || 'Без категорії'; cats[c] = (cats[c] || 0) - v; }
     else if (o.type === 'transfer' && a.savings) saved += v;
   }
-  return { inc, spent, saved, cats: Object.entries(cats).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]) };
+  return { inc, spent, saved, cats: Object.entries(cats).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]), ops: [] };
+}
+// Місяць лише по основних рахунках
+function mainStats(p, mains) {
+  const ids = new Set(mains.map(a => a.id));
+  let inc = 0, spent = 0, saved = 0; const cats = {}, list = [];
+  const ops = S.ops.filter(o => ids.has(o.acc) && inP(o, p) && o.src !== 'saldo' && o.type !== 'init' && o.type !== 'adjust');
+  // переказ між двома основними: та сама дата, протилежна сума, інший основний рахунок (або спільний tid для ручних)
+  const isInternal = o => ops.some(x => x !== o && x.acc !== o.acc && ((o.tid && x.tid === o.tid) ||
+    (x.date === o.date && Math.abs(toUAH(x.amt, accById(x.acc).currency) + toUAH(o.amt, accById(o.acc).currency)) < Math.max(1, Math.abs(o.amt) * 0.02))));
+  for (const o of ops) {
+    const a = accById(o.acc), v = toUAH(o.amt, a.currency);
+    let kind;
+    if (o.type === 'expense') kind = 'spent';
+    else if (isInternal(o)) kind = 'internal';
+    else if (o.type === 'income') kind = 'inc';
+    else if (o.tid) { // ручний переказ на інший мій рахунок
+      const other = S.ops.find(x => x.tid === o.tid && x !== o); const oa = other && accById(other.acc);
+      kind = oa?.savings ? 'saved' : 'internal';
+    } else if (isJar(o) || OWN.test(o.note || '') || o.own) kind = 'saved';
+    else kind = o.amt < 0 ? 'spent' : 'inc'; // переказ людям = витрата, від людей = дохід
+    if (kind === 'spent') { spent -= v; const c = o.type === 'expense' ? (o.cat || 'Без категорії') : 'Перекази людям'; cats[c] = (cats[c] || 0) - v; }
+    else if (kind === 'inc') inc += v;
+    else if (kind === 'saved') saved -= v;
+    list.push({ ...o, kind, uah: v, accName: a.name });
+  }
+  const rest = mains.reduce((s, a) => s + toUAH(balance(a.id), a.currency), 0);
+  return { inc, spent, saved, rest, main: true, cats: Object.entries(cats).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]), ops: list.sort((a, b) => a.date < b.date ? 1 : -1) };
 }
 export function avgIncome(n = 6) {
   const starts = salaryDates();

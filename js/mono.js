@@ -1,5 +1,5 @@
 // Monobank personal API (лише читання). Ліміт: 1 запит на 60 с.
-import { S, uid, save, balance } from './store.js';
+import { S, uid, save, balance, OWN } from './store.js';
 
 const API = 'https://api.monobank.ua';
 const CUR = { 980: 'UAH', 840: 'USD', 978: 'EUR' };
@@ -58,7 +58,6 @@ export function reconcile(info = S.settings.mono.info) {
   save();
 }
 // Вхідний переказ — дохід, якщо він не зі своїх карток/банок
-const OWN = /^(з|на|від)\s+(чорн|біл|гривнев|доларов|євро|долар|своєї|власн|банк|картки\s*\*)|банк[уиі]\s*«|зняття банки|між (своїми|власними)|^поповнення «/i;
 const isOwn = (t, name) => OWN.test(t.description || '') || (name && t.counterName && t.counterName.trim().toLowerCase() === name.trim().toLowerCase());
 export function reclassify() {
   for (const o of S.ops) if (o.src === 'mono' && o.type === 'transfer' && o.amt > 0 && !o.own && !OWN.test(o.note || '')) { o.type = 'income'; o.cat = 'Дохід'; }
