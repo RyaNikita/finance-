@@ -96,7 +96,7 @@ export async function rateOn(cur, dateISO) {
 export const accById = id => S.accounts.find(a => a.id === id);
 export function balance(accId, upTo) {
   let s = 0;
-  for (const o of S.ops) if (o.acc === accId && (!upTo || o.date <= upTo)) s += o.amt;
+  for (const o of S.ops) if (o.acc === accId && !o.statOnly && (!upTo || o.date <= upTo)) s += o.amt; // statOnly — лише для статистики місяця
   return Math.round(s * 100) / 100;
 }
 export function activeAccounts() { return S.accounts.filter(a => !a.archived); }
@@ -163,7 +163,7 @@ export function monthPeriod(offset = 0) {
 export const isJar = o => /банк[уиі]\s*«|зняття банки|^Поповнення «|^На «|^З «/i.test(o.note || '') && o.src !== 'manual';
 const inP = (o, p) => o.date >= p.start && (!p.end || o.date <= p.end);
 // Перекази на свої картки/банки (з опису Моно)
-export const OWN = /^(з|на|від)\s+(чорн|біл|гривнев|доларов|євро|долар|своєї|власн|банк|картки\s*\*)|банк[уиі]\s*«|зняття банки|між (своїми|власними)|^поповнення «/i;
+export const OWN = /^(з|на|від)\s+(чорн|біл|гривнев|доларов|євро|долар|своєї|власн|банк|картки\s*\*)|банк[уиі]\s*«|зняття банки|між (своїми|власними)|^поповнення «|готівк|банкомат|atm/i;
 export const mainAccounts = () => S.accounts.filter(a => a.main && !a.archived);
 export function monthStats(p) {
   const mains = mainAccounts();
@@ -195,6 +195,7 @@ function mainStats(p, mains) {
     let kind;
     if (o.type === 'expense') kind = 'spent';
     else if (isInternal(o)) kind = 'internal';
+    else if (o.src === 'mono' && (isJar(o) || OWN.test(o.note || '') || o.own)) kind = 'saved'; // зі своїх заощаджень / готівкою на картку
     else if (o.type === 'income') kind = 'inc';
     else if (o.tid) { // ручний переказ на інший мій рахунок
       const other = S.ops.find(x => x.tid === o.tid && x !== o); const oa = other && accById(other.acc);
@@ -205,6 +206,13 @@ function mainStats(p, mains) {
     else if (kind === 'inc') inc += v;
     else if (kind === 'saved') saved -= v;
     list.push({ ...o, kind, uah: v, accName: a.name });
+  }
+  // дохід, внесений вручну на НЕосновний рахунок (ЗП готівкою в заощадження) = отримав і відклав
+  for (const o of S.ops) {
+    if (o.type !== 'income' || o.src !== 'manual' || ids.has(o.acc) || !inP(o, p)) continue;
+    const a = accById(o.acc); if (!a || a.archived) continue;
+    const v = toUAH(o.amt, a.currency); inc += v; saved += v;
+    list.push({ ...o, kind: 'incSaved', uah: v, accName: a.name });
   }
   const rest = mains.reduce((s, a) => s + toUAH(balance(a.id), a.currency), 0);
   return { inc, spent, saved, rest, main: true, cats: Object.entries(cats).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]), ops: list.sort((a, b) => a.date < b.date ? 1 : -1) };

@@ -166,7 +166,8 @@ function factView(p) {
   return `<div style="margin-top:14px">
     <div class="li" style="padding:6px 0"><span>отримав</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(m.inc, 'UAH', true)}</span></div>
     <div class="li" style="padding:6px 0"><span>витратив</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(-m.spent, 'UAH', true)}</span></div>
-    <div class="li" style="padding:6px 0;border:0"><span>відклав</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px;color:var(--acc)">${money(m.saved)}</span></div>
+    <div class="li" style="padding:6px 0;border:0"><span>відклав</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px;color:var(--acc)">${money(Math.max(0, m.saved))}</span></div>
+    ${m.saved < -0.5 ? `<div class="li" style="padding:6px 0;border-top:1px solid var(--line)"><span>взяв із заощаджень</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(-m.saved)}</span></div>` : ''}
     ${m.main ? `<div class="li" style="padding:6px 0;border-top:1px solid var(--line)"><span>залишок <span class="t">на основних</span></span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(m.rest)}</span></div>` : '<button class="btn dark" id="pickMain" style="margin-top:10px">Обрати основні картки</button><div class="t" style="margin-top:6px">Місяць рахуватиметься тільки по них.</div>'}</div>
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:6px;background:var(--card)"><div style="width:${sp * 100}%;background:var(--ink)"></div><div style="width:${m.inc > 0 ? Math.min(m.saved / m.inc, 1 - sp) * 100 : 0}%;background:var(--acc)"></div></div>
     <div class="row t" style="margin-top:4px"><span>витрати ${m.inc >= 1000 ? Math.round(sp * 100) + '%' : '—'}</span><span id="fx"></span><span>відкладено ${m.inc >= 1000 ? Math.min(100, Math.max(0, Math.round(m.saved / m.inc * 100))) + '%' : '—'}</span></div>
@@ -178,7 +179,7 @@ function factView(p) {
     <div class="row" style="margin-top:22px"><span class="lbl" style="margin:0">Куди пішло</span>${S.settings.mono.token ? '<span class="chip">з mono ⟳</span>' : ''}</div>
     <div style="margin-top:4px">${cats.length ? cats.map(([n, v], i) => `<div class="li" style="padding:7px 0"><span style="width:130px;font-size:14px">${esc(n)}</span><div style="flex:1;height:10px"><div style="width:${v / cmx * 100}%;height:100%;border-radius:5px;background:${i ? 'var(--ink)' : 'var(--acc)'}"></div></div><span class="money" style="font-size:14px;font-weight:700;width:70px;text-align:right">${num(v)}</span></div>`).join('') : '<div class="empty">Витрат за цей період ще немає</div>'}</div>${opsList(m)}`;
 }
-const KIND = { spent: '', inc: 'дохід', saved: 'відклав', internal: 'між картками' };
+const KIND = { spent: '', inc: 'дохід', saved: 'заощадження', internal: 'між картками', incSaved: 'дохід → відклав' };
 function opsList(m) {
   if (!m.ops?.length) return '';
   let last = '';
@@ -329,7 +330,7 @@ function monoScr() {
 // ---------- НАЛАШТУВАННЯ ----------
 function settings() {
   const s = S.settings;
-  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 9</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
+  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 10</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
   <div class="box" style="padding:4px 16px;margin-top:18px">
     <button class="li" id="sHide" style="width:100%"><span>Сховати суми</span><span class="t">${s.hide ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sLock" style="width:100%"><span>Вхід за Face ID</span><span class="t">${s.lock ? 'увімкнено' : 'вимкнено'} ›</span></button>
@@ -400,6 +401,7 @@ function opSheet(a, kind, op) {
   ${kind === 'out' && !op ? field('Це', `<select id="k"><option value="expense">витрата</option><option value="transfer">зняв на інший рахунок / готівку</option></select>`) : ''}
   ${(kind === 'out' || op?.type === 'expense') ? field('Категорія', `<input id="cat" list="cats" value="${esc(op?.cat || '')}"><datalist id="cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`) : ''}
   ${kind === 'in' && !op ? field('Це', `<select id="k"><option value="income">дохід</option><option value="transfer">переказ з іншого рахунку</option></select>`) : ''}
+  ${kind === 'in' && !op ? `<label class="f row" id="soRow"><span style="margin:0">Вже є в балансі (тільки для статистики місяця)</span><input type="checkbox" id="so" style="width:22px;height:22px"></label>` : ''}
   ${field('Дата', `<input type="date" id="d" value="${op?.date || st.today()}">`)}
   ${field('Коментар', `<input id="note" value="${esc(op?.note || '')}">`)}
   <button class="btn dark" id="ok" style="margin-top:16px">Зберегти</button>`, p => {
@@ -420,7 +422,7 @@ function opSheet(a, kind, op) {
         S.ops.push({ id: uid(), tid, acc: t.id, amt: v2, type: 'transfer', date, note: note || '← ' + a.name, src: 'manual' });
       } else {
         const type = $('#k', p)?.value || (kind === 'in' ? 'income' : 'expense');
-        S.ops.push({ id: uid(), acc: a.id, amt: kind === 'in' ? v : -v, type, date, note, src: 'manual', cat: type === 'expense' ? ($('#cat', p)?.value.trim() || 'Без категорії') : type === 'income' ? 'Дохід' : 'Переказ' });
+        S.ops.push({ id: uid(), acc: a.id, amt: kind === 'in' ? v : -v, type, date, note, src: 'manual', statOnly: (type === 'income' && $('#so', p)?.checked) || undefined, cat: type === 'expense' ? ($('#cat', p)?.value.trim() || 'Без категорії') : type === 'income' ? 'Дохід' : 'Переказ' });
       }
       S.ops.sort((x, y) => x.date < y.date ? -1 : 1);
       save(); closeSheet(); render();
