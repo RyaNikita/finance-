@@ -139,7 +139,22 @@ function home() {
   <div class="big" id="capTap" style="margin-top:26px;cursor:pointer;-webkit-tap-highlight-color:transparent">${m$(num(cap))}<span class="cur"> ${SYM[cur]}</span></div>
   <div class="row" style="margin-top:14px"><div style="display:flex;gap:6px">${['UAH', 'USD', 'EUR'].map(c => `<button class="pill ${c === cur ? 'on' : ''}" data-cur="${c}">${SYM[c]}</button>`).join('')}</div><span style="font-size:15px">${others}</span></div>
   <div style="display:flex;align-items:flex-end;gap:8px;height:250px;margin-top:26px">${bars}</div>
-  <div style="border-top:1px solid var(--line);margin-top:14px"></div>${split}`;
+  <div style="border-top:1px solid var(--line);margin-top:14px"></div>${split}${homeCards()}`;
+}
+
+function homeCards() {
+  const p = st.monthPeriod(0), m = st.monthStats(p), items = planItems(p);
+  const plan = items.reduce((t, x) => t + x.amount, 0), fact = items.reduce((t, x) => t + Math.min(x.fact, x.amount * 3), 0);
+  const pp = plan ? Math.round(fact / plan * 100) : 0;
+  const A = `<a href="#month" class="box" style="display:block;margin-top:18px;text-decoration:none;color:inherit;padding:14px 16px;border-radius:20px;background:var(--card)"><div class="row"><span style="font-weight:700">цей місяць <span class="t">з ${dshort(p.start)}</span></span><span class="t">›</span></div>
+    <div class="row" style="margin-top:8px;align-items:baseline"><span class="t">${m.main ? 'баланс на основних' : 'витрати'}</span><b style="font-size:24px;letter-spacing:-1px">${money(m.main ? m.rest : -m.spent)}</b></div>
+    <div style="height:8px;border-radius:4px;background:#0001;margin-top:10px;overflow:hidden"><div style="width:${Math.min(pp, 100)}%;height:100%;background:${pp > 100 ? 'var(--acc)' : 'var(--ink)'}"></div></div>
+    <div class="row t" style="margin-top:4px"><span>витрачено з плану ${pp}%</span><span>відклав ${money(Math.max(0, m.saved))}</span></div></a>`;
+  const n = st.activeSubs().map(s => ({ s, d: st.nextCharge(s) })).filter(x => x.d).sort((a, b) => a.d - b.d)[0];
+  let B = '';
+  if (n) { const du = st.daysUntil(n.d); const w = du === 0 ? 'сьогодні' : du === 1 ? 'завтра' : `через ${du} дн`;
+    B = `<a href="#subs" style="display:flex;align-items:center;gap:12px;margin-top:8px;text-decoration:none;padding:14px 16px;border-radius:20px;background:var(--ink);color:var(--bg)"><i style="width:12px;height:12px;border-radius:50%;background:${du <= 1 ? 'var(--acc)' : 'var(--bg)'};flex:none"></i><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${w}</b> · ${esc(n.s.name)}</span><b>${money(n.s.amount, n.s.currency)}</b><span style="opacity:.5">›</span></a>`; }
+  return A + B;
 }
 
 // ---------- МІСЯЦЬ ----------
@@ -340,7 +355,7 @@ function monoScr() {
 // ---------- НАЛАШТУВАННЯ ----------
 function settings() {
   const s = S.settings;
-  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 15</span></div><div class="H" style="font-size:clamp(28px,10vw,56px)">налаштування</div>
+  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 16</span></div><div class="H" style="font-size:clamp(28px,10vw,56px)">налаштування</div>
   <div class="box" style="padding:4px 16px;margin-top:18px">
     <button class="li" id="sHide" style="width:100%"><span>Сховати суми</span><span class="t">${s.hide ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sLock" style="width:100%"><span>Вхід за Face ID</span><span class="t">${s.lock ? 'увімкнено' : 'вимкнено'} ›</span></button>
