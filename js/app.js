@@ -346,7 +346,7 @@ function settings() {
 const on = (sel, ev, fn) => document.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
 function mainSheet() {
   const accs = S.accounts.filter(a => !a.archived);
-  openSheet(`<h2>Основні картки</h2><div class="t">З них рахуємо отримав / витратив / відклав / залишок.</div>
+  openSheet(`<h2>Основні картки</h2><div class="t">З них рахуємо надходження / витрати / відклав / баланс.</div>
   ${accs.map(a => `<label class="li"><span>${esc(a.name)} <span class="t">${SYM[a.currency]}</span></span><input type="checkbox" data-m="${a.id}" ${a.main ? 'checked' : ''} style="width:22px;height:22px"></label>`).join('')}
   ${field('Місяць почався', `<input type="date" id="d" value="${st.monthPeriod(0).start}">`)}
   <button class="btn dark" id="ok" style="margin-top:12px">Готово</button>`, el => {
