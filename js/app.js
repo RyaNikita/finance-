@@ -141,7 +141,7 @@ function month() {
   const d = new Date(p.start);
   const name = MON[(p.bySalary && d.getDate() > 20) ? (d.getMonth() + 1) % 12 : d.getMonth()];
   const prevName = MON[(d.getMonth() + 11) % 12];
-  const head = `${blobsSoft}<div class="top"><button id="mPrev">${p.hasPrev ? '‹ ' + prevName : ''}</button><button class="pill" id="mSet" style="font-size:12px;padding:4px 10px">${p.bySalary ? 'від зарплати · ' + dshort(p.start) : 'календарний'} ▾</button></div>
+  const head = `${blobsSoft}<div class="top"><button id="mPrev">${p.hasPrev ? '‹ ' + prevName : ''}</button><button class="pill" id="mSet" style="font-size:12px;padding:4px 10px">${p.bySalary ? 'з ' + dshort(p.start) : 'з 1 числа'} ▾</button></div>
   <div class="H">${name}</div>
   <div class="seg"><button data-v="fact" class="${monthView === 'fact' ? 'on' : ''}">факт</button><button data-v="plan" class="${monthView === 'plan' ? 'on' : ''}">план</button></div>
   ${p.hasNext ? '<div class="top" style="margin-top:8px"><span></span><button id="mNext">наступний ›</button></div>' : ''}`;
@@ -301,7 +301,7 @@ function importScr() {
 // ---------- MONO ----------
 function monoScr() {
   const m = S.settings.mono, info = m.info;
-  const cards = info ? info.accounts.map(c => `<div class="li" style="border-color:#1b141433"><span style="flex:1"><b>${c.type === 'black' ? 'Black' : c.type === 'white' ? 'White' : c.type} ${SYM[c.currency] || c.currency} •${esc(c.mask)}</b><br><span style="font-size:12px">${money(c.balance, c.currency)}</span></span>
+  const cards = info ? info.accounts.map(c => `<div class="li" style="border-color:#1b141433"><span style="flex:1"><b>${c.type === 'jar' ? 'Банка «' + esc(c.title) + '»' : (c.type === 'black' ? 'Black' : c.type === 'white' ? 'White' : c.type === 'fop' ? 'ФОП' : esc(c.type)) + ' ' + (SYM[c.currency] || c.currency) + ' •' + esc(c.mask)}</b><br><span style="font-size:12px">${money(c.balance, c.currency)}</span></span>
     <select data-card="${c.id}" style="max-width:52%;background:#1b1414;color:#ff8a5c;border:0;border-radius:10px;padding:8px;font-size:13px"><option value="">не підтягувати</option><option value="new">+ новий рахунок</option>${accOptions(m.cards[c.id], a => a.currency === c.currency)}</select></div>`).join('') : '';
   return `<div class="top"><a href="#more" style="color:#1b1414">‹ ще</a></div><div class="H" style="color:#1b1414">mono</div>
   <div style="color:#1b1414;margin-top:14px">
@@ -309,8 +309,7 @@ function monoScr() {
   <input id="tok" type="password" autocomplete="off" placeholder="встав токен" value="${esc(m.token)}" style="width:100%;background:#1b1414;color:#ff8a5c;border:0;border-radius:14px;padding:13px;margin-top:10px;font-family:ui-monospace,monospace;font-size:14px">
   <div style="font-size:12px;margin-top:6px">🔒 лише читання · зберігається тільки на телефоні</div>
   <button class="btn" id="tokSave" style="background:#1b1414;color:#ff5a1f;margin-top:10px">${info ? 'Оновити список карток' : 'Перевірити токен'}</button>
-  ${info ? `<div class="lbl" style="margin-top:20px">2. Картки</div>${cards}` : ''}
-  <button class="li" id="salary" style="width:100%;border-color:#1b141433;color:inherit"><span style="text-align:left"><b>Зарплата</b><br><span style="font-size:12px">новий місяць, коли надходить від ${num(S.settings.salaryMin)} ₴</span></span><span>›</span></button>
+  ${info ? `<div class="lbl" style="margin-top:20px">2. Картки і банки</div>${cards}` : ''}
   ${info ? `<button class="btn" id="sync" style="background:#1b1414;color:#ff5a1f;margin-top:16px">Синхронізувати</button><div id="syncMsg" style="font-size:12px;margin-top:8px;text-align:center">${m.last ? 'остання синхронізація: ' + new Date(m.last).toLocaleString('uk-UA') : 'Банк дозволяє 1 запит на хвилину, тому синхронізація кількох карток триває кілька хвилин.'}</div>` : ''}
   </div>`;
 }
@@ -318,11 +317,10 @@ function monoScr() {
 // ---------- НАЛАШТУВАННЯ ----------
 function settings() {
   const s = S.settings;
-  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 6</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
+  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 7</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
   <div class="box" style="padding:4px 16px;margin-top:18px">
     <button class="li" id="sHide" style="width:100%"><span>Сховати суми</span><span class="t">${s.hide ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sLock" style="width:100%"><span>Вхід за Face ID</span><span class="t">${s.lock ? 'увімкнено' : 'вимкнено'} ›</span></button>
-    <button class="li" id="salary" style="width:100%"><span>Поріг зарплати</span><span class="t">${num(s.salaryMin)} ₴ ›</span></button>
     <button class="li" id="sRates" style="width:100%;border:0"><span>Курс НБУ</span><span class="t">$ ${nf(S.rates.USD, 2)} · € ${nf(S.rates.EUR, 2)} ⟳</span></button></div>
   <div class="lbl">Бекап</div>
   <div class="box" style="padding:4px 16px"><button class="li" id="bExp" style="width:100%"><span>Зберегти бекап у файл</span><span class="t">.json ›</span></button>
@@ -334,15 +332,16 @@ function settings() {
 // ---------- обробники ----------
 const on = (sel, ev, fn) => document.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
 function salarySheet() {
-  openSheet(`<h2>Зарплата</h2><div class="t">Новий фінансовий місяць починається в день, коли на рахунок приходить дохід від цієї суми.</div>
-  ${field('Поріг, ₴', `<input class="huge autof" inputmode="decimal" id="v" value="${S.settings.salaryMin}">`)}
-  ${field('Або вручну: місяць почався', `<input type="date" id="d">`)}
-  <button class="btn dark" id="ok" style="margin-top:16px">Зберегти</button>`, p => {
-    $('#ok', p).onclick = () => {
-      S.settings.salaryMin = parseNum($('#v', p).value);
-      const d = $('#d', p).value; if (d) { S.settings.monthStarts = [...new Set([...(S.settings.monthStarts || []), d])]; }
-      save(); closeSheet(); render();
+  const p = st.monthPeriod(monthOff), list = [...(S.settings.monthStarts || [])].sort().reverse();
+  openSheet(`<h2>Початок місяця</h2><div class="t">За замовчуванням місяць іде з 1 числа. Якщо ЗП прийшла в інший день, познач його, і місяць рахуватиметься від нього.</div>
+  ${field('Місяць почався', `<input type="date" id="d" value="${p.start}">`)}
+  <button class="btn dark" id="ok" style="margin-top:12px">Почати місяць тут</button>
+  ${list.length ? '<div class="lbl" style="margin-top:18px">Позначені дні</div>' + list.map(d => `<div class="li"><span>${dshort(d)} ${d.slice(0, 4)}</span><button class="t" data-del="${d}">прибрати ✕</button></div>`).join('') : ''}`, el => {
+    $('#ok', el).onclick = () => {
+      const d = $('#d', el).value; if (d) S.settings.monthStarts = [...new Set([...(S.settings.monthStarts || []), d])];
+      monthOff = 0; save(); closeSheet(); render();
     };
+    el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { S.settings.monthStarts = (S.settings.monthStarts || []).filter(x => x !== b.dataset.del); monthOff = 0; save(); closeSheet(); render(); });
   });
 }
 function accSheet(a) {
@@ -536,7 +535,7 @@ const bind = {
       const cid = e.target.dataset.card; let v = e.target.value;
       if (v === 'new') {
         const c = S.settings.mono.info.accounts.find(x => x.id === cid);
-        const acc = { id: uid(), name: `Monobank ${SYM[c.currency] || c.currency} •${c.mask}`, currency: c.currency, group: 'bank', savings: false, archived: false, src: 'mono' };
+        const acc = { id: uid(), name: c.type === 'jar' ? c.title : `Monobank ${SYM[c.currency] || c.currency} •${c.mask}`, currency: c.currency, group: 'bank', savings: c.type === 'jar', archived: false, src: 'mono' };
         S.accounts.push(acc); v = acc.id;
       }
       S.settings.mono.cards[cid] = v || undefined; save(); render();

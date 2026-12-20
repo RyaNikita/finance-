@@ -39,10 +39,29 @@ async function call(path) {
 }
 export async function clientInfo() {
   const j = await call('/personal/client-info');
-  S.settings.mono.info = { name: j.name, accounts: j.accounts.map(a => ({ id: a.id, type: a.type, currency: CUR[a.currencyCode] || String(a.currencyCode), mask: (a.maskedPan?.[0] || '').slice(-4), balance: a.balance / 100, iban: a.iban })) };
+  const cards = (j.accounts || []).map(a => ({ id: a.id, type: a.type, currency: CUR[a.currencyCode] || String(a.currencyCode), mask: (a.maskedPan?.[0] || '').slice(-4),
+    balance: (a.balance - (a.creditLimit || 0)) / 100, iban: a.iban })); // свої гроші = баланс мінус кредитний ліміт
+  const jars = (j.jars || []).map(a => ({ id: a.id, type: 'jar', currency: CUR[a.currencyCode] || String(a.currencyCode), mask: '', title: a.title, balance: a.balance / 100 }));
+  S.settings.mono.info = { name: j.name, accounts: [...cards, ...jars] };
   S.settings.mono.infoAt = Date.now();
   save();
   return S.settings.mono.info;
+}
+// Звірка балансів прив'язаних рахунків із банком (один запит, без виписок)
+export function reconcile(info = S.settings.mono.info) {
+  const m = S.settings.mono; const d = new Date().toISOString().slice(0, 10);
+  for (const [cid, accId] of Object.entries(m.cards || {})) {
+    const c = accId && info?.accounts.find(a => a.id === cid); if (!c) continue;
+    const diff = Math.round((c.balance - balance(accId)) * 100) / 100;
+    if (Math.abs(diff) >= 0.01) S.ops.push({ id: uid(), src: 'mono', acc: accId, amt: diff, type: 'adjust', date: d, note: 'Звірка з Монобанком' });
+  }
+  save();
+}
+// Вхідний переказ — дохід, якщо він не зі своїх карток/банок
+const OWN = /^(з|на|від)\s+(чорн|біл|гривнев|доларов|євро|долар|своєї|власн|банк|картки\s*\*)|банк[уиі]\s*«|зняття банки|між (своїми|власними)|^поповнення «/i;
+const isOwn = (t, name) => OWN.test(t.description || '') || (name && t.counterName && t.counterName.trim().toLowerCase() === name.trim().toLowerCase());
+export function reclassify() {
+  for (const o of S.ops) if (o.src === 'mono' && o.type === 'transfer' && o.amt > 0 && !o.own && !OWN.test(o.note || '')) { o.type = 'income'; o.cat = 'Дохід'; }
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -50,33 +69,35 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 export async function sync(onStep = () => {}) {
   const m = S.settings.mono;
   if (!m.token) throw new Error('Спершу встав токен.');
-  onStep('Баланси карток…');
+  onStep('Баланси…');
   const info = await clientInfo();
-  const links = Object.entries(m.cards).filter(([, acc]) => acc);
+  reconcile(info); // баланси правильні одразу, навіть якщо виписки далі перерветься
+  const links = Object.entries(m.cards).filter(([cid, acc]) => acc && info.accounts.some(a => a.id === cid));
   const now = Math.floor(Date.now() / 1000);
   for (let i = 0; i < links.length; i++) {
     const [cardId, accId] = links[i];
     const card = info.accounts.find(a => a.id === cardId);
-    if (!card) continue;
     const from = Math.max(m.lastByCard?.[cardId] || (now - 31 * 86400), now - 31 * 86400 + 3600);
-    onStep(`Чекаю ліміт банку… (${i + 1}/${links.length})`);
+    onStep(`Баланси оновлено. Виписки: чекаю ліміт банку… (${i + 1}/${links.length})`);
     await wait(61000);
-    onStep(`Виписка картки •${card.mask}…`);
+    onStep(`Виписка ${card.type === 'jar' ? 'банки «' + card.title + '»' : 'картки •' + card.mask}…`);
     const items = await call(`/personal/statement/${cardId}/${from}/${now}`);
     const have = new Set(S.ops.filter(o => o.src === 'mono').map(o => o.mid));
     for (const t of items) {
       if (have.has(t.id)) continue;
       const amt = t.amount / 100;
-      const type = TRANSFER_MCC.includes(t.mcc) ? 'transfer' : amt > 0 ? 'income' : 'expense';
-      S.ops.push({ id: uid(), mid: t.id, src: 'mono', acc: accId, amt, type,
+      const own = card.type === 'jar' || isOwn(t, info.name);
+      let type = TRANSFER_MCC.includes(t.mcc) ? 'transfer' : amt > 0 ? 'income' : 'expense';
+      if (type === 'transfer' && amt > 0 && !own) type = 'income'; // переказ від інших = дохід
+      if (card.type === 'jar') type = 'transfer';
+      S.ops.push({ id: uid(), mid: t.id, src: 'mono', acc: accId, amt, type, own: own || undefined,
         cat: type === 'expense' ? mccCat(t.mcc) : type === 'income' ? 'Дохід' : 'Переказ',
         date: new Date(t.time * 1000).toISOString().slice(0, 10), note: t.description || '' });
     }
     m.lastByCard = m.lastByCard || {}; m.lastByCard[cardId] = now;
-    // звіряємо баланс із банком
-    const diff = Math.round((card.balance - balance(accId)) * 100) / 100;
-    if (Math.abs(diff) >= 0.01) S.ops.push({ id: uid(), src: 'mono', acc: accId, amt: diff, type: 'adjust', date: new Date().toISOString().slice(0, 10), note: 'Звірка з Монобанком' });
+    reconcile(info);
   }
+  reclassify();
   S.ops.sort((a, b) => a.date < b.date ? -1 : 1);
   m.last = Date.now();
   save();

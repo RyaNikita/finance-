@@ -128,17 +128,17 @@ export function yearly() {
 // ---------- фінансовий місяць (від зарплати) ----------
 export const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset() * 6e4); return z.toISOString().slice(0, 10); };
 export const today = () => iso(new Date());
+// Початки фінансових місяців: 1-ше число, або вручну позначений день (замінює найближче 1-ше в межах 12 днів)
 export function salaryDates() {
-  const min = S.settings.salaryMin || 0;
-  const byDay = {};
-  for (const o of S.ops) if (o.type === 'income' && o.src !== 'saldo' && !isJar(o)) byDay[o.date] = (byDay[o.date] || 0) + toUAH(o.amt, accById(o.acc)?.currency || 'UAH');
-  const days = Object.keys(byDay).filter(d => byDay[d] >= min).sort();
-  const out = [];
-  for (const d of days) {
-    if (out.length && (new Date(d) - new Date(out[out.length - 1])) / 864e5 < 12) continue; // одна зарплата — один старт
-    out.push(d);
+  const manual = [...new Set(S.settings.monthStarts || [])].sort();
+  const first = S.ops.length ? S.ops.reduce((m, o) => o.date < m ? o.date : m, '9999') : today();
+  const out = [...manual];
+  const d = new Date(first.slice(0, 7) + '-01T12:00:00'); const end = new Date();
+  while (d <= end) {
+    const c = iso(d);
+    if (!manual.some(m => Math.abs(new Date(m) - new Date(c)) / 864e5 <= 12)) out.push(c);
+    d.setMonth(d.getMonth() + 1);
   }
-  for (const d of S.settings.monthStarts || []) if (!out.includes(d)) out.push(d);
   return out.sort();
 }
 // Повертає {start, end(включно або null), label}
@@ -151,7 +151,7 @@ export function monthPeriod(offset = 0) {
     const i = idx + offset;
     if (i >= 0 && i < starts.length) {
       const end = starts[i + 1] ? iso(new Date(new Date(starts[i + 1]).getTime() - 864e5)) : null;
-      return { start: starts[i], end, bySalary: true, hasPrev: i > 0, hasNext: i < idx };
+      return { start: starts[i], end, bySalary: (S.settings.monthStarts || []).includes(starts[i]), hasPrev: i > 0, hasNext: i < idx };
     }
   }
   // запасний варіант — календарний місяць
@@ -164,8 +164,10 @@ export const isJar = o => /банк[уиі]\s*«|зняття банки|^Поп
 const inP = (o, p) => o.date >= p.start && (!p.end || o.date <= p.end);
 export function monthStats(p) {
   let inc = 0, spent = 0, saved = 0; const cats = {};
+  const m = S.settings.mono || {}; // рахунки-банки Моно: рух уже видно на картці, тут не дублюємо
+  const jars = new Set(Object.entries(m.cards || {}).filter(([cid, a]) => a && m.info?.accounts?.find(x => x.id === cid)?.type === 'jar').map(([, a]) => a));
   for (const o of S.ops) {
-    if (!inP(o, p) || o.src === 'saldo') continue; // історія Saldo — лише для балансів, місяць рахуємо з Моно і ручних записів
+    if (!inP(o, p) || o.src === 'saldo' || jars.has(o.acc)) continue; // історія Saldo — лише для балансів, місяць рахуємо з Моно і ручних записів
     const a = accById(o.acc); if (!a) continue;
     const v = toUAH(o.amt, a.currency);
     if (o.type !== 'init' && o.type !== 'adjust' && isJar(o)) saved -= v;
