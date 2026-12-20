@@ -168,7 +168,7 @@ function factView(p) {
     <div class="li" style="padding:6px 0"><span>витратив</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(-m.spent, 'UAH', true)}</span></div>
     <div class="li" style="padding:6px 0;border:0"><span>відклав</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px;color:var(--acc)">${money(m.saved)}</span></div></div>
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:6px;background:var(--card)"><div style="width:${sp * 100}%;background:var(--ink)"></div><div style="width:${m.inc > 0 ? Math.min(m.saved / m.inc, 1 - sp) * 100 : 0}%;background:var(--acc)"></div></div>
-    <div class="row t" style="margin-top:4px"><span>витрати ${Math.round(sp * 100)}%</span><span id="fx"></span><span>відкладено ${m.inc > 0 ? Math.round(m.saved / m.inc * 100) : 0}%</span></div>
+    <div class="row t" style="margin-top:4px"><span>витрати ${m.inc >= 1000 ? Math.round(sp * 100) + '%' : '—'}</span><span id="fx"></span><span>відкладено ${m.inc >= 1000 ? Math.min(100, Math.max(0, Math.round(m.saved / m.inc * 100))) + '%' : '—'}</span></div>
     <div class="row" style="margin-top:22px"><span class="lbl" style="margin:0">План</span><span class="t">${days ? 'день ' + days : dshort(p.start) + ' – ' + dshort(p.end)}</span></div>
     <div class="row" style="margin-top:8px;align-items:baseline"><span>витрачено з плану</span><span style="font-size:30px;font-weight:900;letter-spacing:-1px">${plan ? Math.round(fact / plan * 100) : 0}%</span></div>
     <div style="height:14px;border-radius:7px;overflow:hidden;margin-top:4px;background:var(--card)"><div style="height:100%;width:${plan ? Math.min(fact / plan, 1) * 100 : 0}%;background:var(--ink)"></div></div>
@@ -318,7 +318,7 @@ function monoScr() {
 // ---------- НАЛАШТУВАННЯ ----------
 function settings() {
   const s = S.settings;
-  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 5</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
+  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 6</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
   <div class="box" style="padding:4px 16px;margin-top:18px">
     <button class="li" id="sHide" style="width:100%"><span>Сховати суми</span><span class="t">${s.hide ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sLock" style="width:100%"><span>Вхід за Face ID</span><span class="t">${s.lock ? 'увімкнено' : 'вимкнено'} ›</span></button>

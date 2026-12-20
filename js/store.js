@@ -102,7 +102,7 @@ export function balance(accId, upTo) {
 export function activeAccounts() { return S.accounts.filter(a => !a.archived); }
 export function capitalUAH(upTo) {
   let s = 0;
-  for (const a of S.accounts) s += toUAH(balance(a.id, upTo), a.currency);
+  for (const a of S.accounts) if (!a.archived) s += toUAH(balance(a.id, upTo), a.currency); // архівні не рахуємо
   return s;
 }
 export function currencySplit() {
