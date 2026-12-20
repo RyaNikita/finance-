@@ -48,7 +48,7 @@ function go() {
   [route, arg] = h.split('/');
   render();
 }
-window.addEventListener('hashchange', () => { selOp = null; go(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { selOp = null; closeSheet(); go(); window.scrollTo(0, 0); });
 
 // ---------- свайпи між вкладками ----------
 const ORDER = ['home', 'month', 'accounts', 'subs', 'more'];
@@ -123,7 +123,7 @@ function home() {
     const prev = i ? yrs[i - 1].cap : null;
     const g = prev > 0 ? Math.round((y.cap / prev - 1) * 100) : null;
     return `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%">
-      <div class="money" style="font-size:${last ? 18 : 14}px;font-weight:700;letter-spacing:-.5px;margin-bottom:6px">${short(y.cap)}${cur === 'UAH' ? '' : ' ' + SYM[cur]}</div>
+      <div class="money" style="font-size:${last ? 15 : 13}px;font-weight:700;letter-spacing:-.6px;margin-bottom:6px">${short(y.cap)}${cur === 'UAH' ? '' : ' ' + SYM[cur]}</div>
       <div style="height:${h}px;border-radius:18px;background:${last ? 'var(--acc)' : 'var(--ink)'};display:flex;align-items:flex-end;padding:10px;color:#fff;font-size:12px">${g !== null ? (g >= 0 ? '+' : '') + g + '%' : ''}</div>
       <div class="t" style="margin-top:6px">${y.year}</div></div>`;
   }).join('');
@@ -168,7 +168,7 @@ function factView(p) {
     <div class="li" style="padding:6px 0"><span>витрати</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(-m.spent, 'UAH', true)}</span></div>
     <div class="li" style="padding:6px 0;border:0"><span>відклав</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px;color:var(--acc)">${money(Math.max(0, m.saved))}</span></div>
     ${m.saved < -0.5 ? `<div class="li" style="padding:6px 0;border-top:1px solid var(--line)"><span>взяв із заощаджень</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(-m.saved)}</span></div>` : ''}
-    ${m.main ? `<div class="li" style="padding:6px 0;border-top:1px solid var(--line)"><span>баланс</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(m.rest)}</span></div>` : '<button class="btn dark" id="pickMain" style="margin-top:10px">Обрати основні картки</button><div class="t" style="margin-top:6px">Місяць рахуватиметься тільки по них.</div>'}</div>
+    ${m.main ? `<div class="li" style="padding:6px 0;border-top:1px solid var(--line)"><span>${p.end ? 'баланс на кінець' : 'баланс'}<br><span class="t">залишок з минулого місяця: ${money(m.startBal)}</span></span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(m.rest)}</span></div>` : '<button class="btn dark" id="pickMain" style="margin-top:10px">Обрати основні картки</button><div class="t" style="margin-top:6px">Місяць рахуватиметься тільки по них.</div>'}</div>
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:6px;background:var(--card)"><div style="width:${sp * 100}%;background:var(--ink)"></div><div style="width:${m.inc > 0 ? Math.min(m.saved / m.inc, 1 - sp) * 100 : 0}%;background:var(--acc)"></div></div>
     <div class="row t" style="margin-top:4px"><span>витрати ${m.inc >= 1000 ? Math.round(sp * 100) + '%' : '—'}</span><span id="fx"></span><span>відкладено ${m.inc >= 1000 ? Math.min(100, Math.max(0, Math.round(m.saved / m.inc * 100))) + '%' : '—'}</span></div>
     <div class="row" style="margin-top:22px"><span class="lbl" style="margin:0">План</span><span class="t">${days ? 'день ' + days : dshort(p.start) + ' – ' + dshort(p.end)}</span></div>
@@ -195,7 +195,7 @@ function planView(p) {
   const inc = S.settings.expectedIncome || st.avgIncome();
   const rows = items.map(x => `<div class="li" style="padding:9px 0"><button class="pname" data-id="${x.id}" style="flex:1;text-align:left;font-size:15px">${esc(x.name)}${x.auto ? ' <span class="t">авто</span>' : ''}</button>
     ${x.auto ? `<b class="money" style="font-size:17px">~${num(x.amount)}</b>` : `<span style="display:flex;align-items:center;gap:10px"><button class="pill step" data-id="${x.id}" data-d="-500" style="padding:2px 0;min-width:28px">−</button><b class="money" style="font-size:17px;width:72px;text-align:center">~${num(x.amount)}</b><button class="pill step" data-id="${x.id}" data-d="500" style="padding:2px 0;min-width:28px">+</button></span>`}</div>`).join('');
-  return `<button id="incEdit" class="row" style="width:100%;margin-top:14px"><span>очікую дохід <span class="t">${S.settings.expectedIncome ? 'вручну' : 'середнє'}</span></span><b class="money" style="font-size:22px">~${num(inc)}</b></button>
+  return `<button id="incEdit" class="row" style="width:100%;margin-top:14px"><span>очікую дохід <span class="t">${S.settings.expectedIncome ? 'вручну' : 'середнє'}</span></span><b class="money" style="font-size:22px">${inc ? '~' + num(inc) : '<span class="t" style="font-size:14px">вказати ›</span>'}</b></button>
   <div style="margin-top:8px">${rows}</div>
   <button id="addItem" class="t" style="padding:12px 0;font-size:15px">+ додати статтю</button>
   <div class="box dark"><div class="row"><span>заплановано</span><b class="money">~${num(plan)}</b></div>
@@ -281,9 +281,9 @@ function subs() {
   if (subsView === 'when') {
     const n = list[0], du = st.daysUntil(n.d);
     const word = du === 0 ? 'СЬОГОДНІ' : du === 1 ? 'ЗАВТРА' : `ЧЕРЕЗ ${du} ДН`;
-    const rows = list.map(x => { const dd = st.daysUntil(x.d); const pos = Math.min(dd / 31, 1) * 100; return `<button class="sub li" data-id="${x.s.id}" style="width:100%;padding:6px 0;border:0;gap:8px"><span style="width:96px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-align:left">${esc(x.s.name)}</span><div style="flex:1;position:relative;height:22px"><div style="position:absolute;left:0;top:10px;width:${pos}%;height:2px;background:var(--line)"></div><div style="position:absolute;left:calc(${pos}% - 11px);top:0;width:22px;height:22px;border-radius:50%;background:${dd <= 1 ? 'var(--acc)' : 'var(--ink)'}"></div></div><span style="width:66px;text-align:right;font-size:13px;font-weight:700">${money(x.s.amount, x.s.currency)}</span></button>`; }).join('');
+    const rows = list.map(x => { const dd = st.daysUntil(x.d); const pos = Math.min(dd / 31, 1) * 100; return `<button class="sub li" data-id="${x.s.id}" style="width:100%;padding:6px 0;border:0;gap:8px"><span style="width:min(32vw,140px);flex:none;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left">${esc(x.s.name)}</span><div style="flex:1;position:relative;height:22px"><div style="position:absolute;left:0;top:10px;width:${pos}%;height:2px;background:var(--line)"></div><div style="position:absolute;left:calc(${pos}% - 11px);top:0;width:22px;height:22px;border-radius:50%;background:${dd <= 1 ? 'var(--acc)' : 'var(--ink)'}"></div></div><span style="width:66px;text-align:right;font-size:13px;font-weight:700">${money(x.s.amount, x.s.currency)}</span></button>`; }).join('');
     return head + `<div style="margin-top:16px;font-size:44px;font-weight:900;letter-spacing:-2px;line-height:1">${word}</div><div style="font-size:15px">${esc(n.s.name)} · ${money(n.s.amount, n.s.currency)} · ${dshort(st.iso(n.d))}</div>
-    <div class="row t" style="margin:14px 74px 2px 104px"><span>сьогодні</span><span>+15</span><span>+30</span></div>${rows}
+    <div class="row t" style="margin:14px 74px 2px calc(min(32vw,140px) + 8px)"><span>сьогодні</span><span>+15</span><span>+30</span></div>${rows}
     <div class="t" style="margin-top:8px">${list.filter(x => x.s.period === 'year').map(x => esc(x.s.name) + ' — раз на рік').join(' · ')}</div>`;
   }
   const by = [...list].sort((a, b) => b.u - a.u);
@@ -330,14 +330,14 @@ function monoScr() {
 // ---------- НАЛАШТУВАННЯ ----------
 function settings() {
   const s = S.settings;
-  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 12</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
+  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 13</span></div><div class="H" style="font-size:clamp(28px,10vw,56px)">налаштування</div>
   <div class="box" style="padding:4px 16px;margin-top:18px">
     <button class="li" id="sHide" style="width:100%"><span>Сховати суми</span><span class="t">${s.hide ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sLock" style="width:100%"><span>Вхід за Face ID</span><span class="t">${s.lock ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sRates" style="width:100%;border:0"><span>Курс НБУ</span><span class="t">$ ${nf(S.rates.USD, 2)} · € ${nf(S.rates.EUR, 2)} ⟳</span></button></div>
   <div class="lbl">Бекап</div>
   <div class="box" style="padding:4px 16px"><button class="li" id="bExp" style="width:100%"><span>Зберегти бекап у файл</span><span class="t">.json ›</span></button>
-  <label class="li" style="border:0"><span>Відновити з файлу</span><input type="file" id="bImp" accept=".json,application/json" style="max-width:45%;font-size:12px"></label></div>
+  <label class="li" style="border:0;cursor:pointer"><span>Відновити з файлу</span><span class="t">обрати .json ›</span><input type="file" id="bImp" accept=".json,application/json" style="display:none"></label></div>
   <div class="t" style="margin-top:8px">Дані зберігаються тільки на цьому телефоні. Роби бекап раз на місяць і тримай файл у iCloud Drive.</div>
   <button class="btn line" id="wipe" style="margin-top:30px;border-color:var(--acc);color:var(--acc)">Видалити всі дані</button>`;
 }

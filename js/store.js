@@ -214,8 +214,10 @@ function mainStats(p, mains) {
     const v = toUAH(o.amt, a.currency); inc += v; saved += v;
     list.push({ ...o, kind: 'incSaved', uah: v, accName: a.name });
   }
-  const rest = mains.reduce((s, a) => s + toUAH(balance(a.id), a.currency), 0);
-  return { inc, spent, saved, rest, main: true, cats: Object.entries(cats).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]), ops: list.sort((a, b) => a.date < b.date ? 1 : -1) };
+  const dayBefore = iso(new Date(new Date(p.start + 'T12:00:00').getTime() - 864e5));
+  const rest = mains.reduce((s, a) => s + toUAH(balance(a.id, p.end || undefined), a.currency), 0); // минулий місяць — на кінець періоду
+  const startBal = mains.reduce((s, a) => s + toUAH(balance(a.id, dayBefore), a.currency), 0);
+  return { inc, spent, saved, rest, startBal, main: true, cats: Object.entries(cats).filter(([, v]) => v > 0.5).sort((a, b) => b[1] - a[1]), ops: list.sort((a, b) => a.date < b.date ? 1 : -1) };
 }
 export function avgIncome(n = 6) {
   const starts = salaryDates();

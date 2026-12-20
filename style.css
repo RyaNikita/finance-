@@ -65,3 +65,7 @@ body.orange #tabs a{color:#1b141488}body.orange #tabs a.on{color:#1b1414}body.or
 .swipe-del{position:relative}
 .op .del{display:none;background:var(--acc);color:#fff;border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700}
 .op.sel .del{display:inline-block}
+
+.money{white-space:nowrap}
+#sheet .pan #ok{position:sticky;bottom:calc(-1 * (var(--safe-b) + 22px));box-shadow:0 0 0 12px var(--bg),0 14px 0 12px var(--bg)}
+input[type=checkbox]{accent-color:var(--ink);flex:none}
