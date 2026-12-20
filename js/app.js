@@ -51,8 +51,8 @@ function go() {
 window.addEventListener('hashchange', () => { selOp = null; go(); window.scrollTo(0, 0); });
 
 // ---------- свайпи між вкладками ----------
-const ORDER = ['home', 'month', 'accounts', 'more'];
-const PARENT = { acc: 'accounts', goals: 'more', subs: 'more', import: 'more', mono: 'more', settings: 'more' };
+const ORDER = ['home', 'month', 'accounts', 'subs', 'more'];
+const PARENT = { acc: 'accounts', goals: 'more', import: 'more', mono: 'more', settings: 'more' };
 let enterDir = 0;
 (() => {
   let x0, y0, t0, dx = 0, mode = null;
@@ -92,7 +92,7 @@ function slideIn() {
   app.style.transition = 'none'; app.style.transform = `translateX(${d * innerWidth * 0.35}px)`; app.style.opacity = '0';
   requestAnimationFrame(() => requestAnimationFrame(() => { app.style.transition = 'transform .25s ease, opacity .25s ease'; app.style.transform = ''; app.style.opacity = ''; }));
 }
-const TAB = { home: 'home', month: 'month', accounts: 'accounts', acc: 'accounts', more: 'more', goals: 'more', subs: 'more', import: 'more', mono: 'more', settings: 'more' };
+const TAB = { home: 'home', month: 'month', accounts: 'accounts', acc: 'accounts', more: 'more', goals: 'more', subs: 'subs', import: 'more', mono: 'more', settings: 'more' };
 
 function render() {
   document.body.classList.toggle('orange', route === 'accounts');
@@ -242,7 +242,7 @@ function acc() {
 
 // ---------- ЩЕ ----------
 function more() {
-  const it = [['#goals', 'Цілі', S.goals.length ? S.goals.length + ' цілі' : ''], ['#subs', 'Підписки', money(st.activeSubs().reduce((s, x) => s + st.subMonthlyUAH(x), 0)) + ' / міс'], ['#import', 'Імпорт з Saldo', ''], ['#mono', 'Monobank', S.settings.mono.token ? 'підключено' : ''], ['#settings', 'Налаштування і бекап', '']];
+  const it = [['#goals', 'Цілі', S.goals.length ? S.goals.length + ' цілі' : ''], ['#import', 'Імпорт з Saldo', ''], ['#mono', 'Monobank', S.settings.mono.token ? 'підключено' : ''], ['#settings', 'Налаштування і бекап', '']];
   return blobsSoft + `<div class="H">ще</div><div style="margin-top:20px">${it.map(([h, n, s]) => `<a href="${h}" class="li" style="padding:16px 0;color:inherit;text-decoration:none;font-size:22px;font-weight:700;letter-spacing:-.5px"><span>${n}</span><span class="t" style="font-size:13px;font-weight:400">${s} ›</span></a>`).join('')}</div>`;
 }
 
@@ -273,7 +273,7 @@ function goals() {
 function subs() {
   const list = st.activeSubs().map(s => ({ s, d: st.nextCharge(s), u: st.subMonthlyUAH(s) })).filter(x => x.d).sort((a, b) => a.d - b.d);
   const tot = list.reduce((a, x) => a + x.u, 0);
-  const head = `<div class="top"><a href="#more">‹ ще</a><button id="addSub" style="font-size:26px;line-height:1">＋</button></div>
+  const head = `<div class="top"><span></span><button id="addSub" style="font-size:26px;line-height:1">＋</button></div>
   <div class="H" style="font-size:clamp(44px,15vw,60px)">підписки</div>
   <div class="row" style="margin-top:8px;align-items:baseline"><span style="font-size:36px;font-weight:900;letter-spacing:-1.5px">${money(tot)}</span><span class="t">на місяць</span></div>
   <div class="seg"><button data-sv="when" class="${subsView === 'when' ? 'on' : ''}">коли списання</button><button data-sv="much" class="${subsView === 'much' ? 'on' : ''}">скільки коштує</button></div>`;
@@ -330,7 +330,7 @@ function monoScr() {
 // ---------- НАЛАШТУВАННЯ ----------
 function settings() {
   const s = S.settings;
-  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 11</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
+  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 12</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
   <div class="box" style="padding:4px 16px;margin-top:18px">
     <button class="li" id="sHide" style="width:100%"><span>Сховати суми</span><span class="t">${s.hide ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sLock" style="width:100%"><span>Вхід за Face ID</span><span class="t">${s.lock ? 'увімкнено' : 'вимкнено'} ›</span></button>
