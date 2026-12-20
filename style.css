@@ -69,3 +69,4 @@ body.orange #tabs a{color:#1b141488}body.orange #tabs a.on{color:#1b1414}body.or
 .money{white-space:nowrap}
 #sheet .pan #ok{position:sticky;bottom:calc(-1 * (var(--safe-b) + 22px));box-shadow:0 0 0 12px var(--bg),0 14px 0 12px var(--bg)}
 input[type=checkbox]{accent-color:var(--ink);flex:none}
+#sheet .pan::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:-8px auto 12px}

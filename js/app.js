@@ -37,11 +37,18 @@ function openSheet(html, mount) {
 }
 function closeSheet() { sheet.classList.remove('open'); }
 $('.bg', sheet).addEventListener('click', closeSheet);
+(() => { // свайп униз закриває шторку
+  const pan = $('.pan', sheet); let y0 = null, dy = 0;
+  pan.addEventListener('touchstart', e => { y0 = pan.scrollTop <= 0 && !e.target.closest('input,select,textarea') ? e.touches[0].clientY : null; dy = 0; }, { passive: true });
+  pan.addEventListener('touchmove', e => { if (y0 === null) return; dy = e.touches[0].clientY - y0; if (dy > 0) { e.preventDefault(); pan.style.transition = 'none'; pan.style.transform = `translateY(${dy}px)`; } }, { passive: false });
+  pan.addEventListener('touchend', () => { if (y0 === null) return; y0 = null; pan.style.transition = 'transform .2s ease'; if (dy > 90) { pan.style.transform = 'translateY(100%)'; setTimeout(() => { closeSheet(); pan.style.transform = ''; }, 180); } else pan.style.transform = ''; });
+})();
 const field = (label, input) => `<label class="f"><span>${label}</span>${input}</label>`;
 const accOptions = (sel, filter = () => true) => S.accounts.filter(a => !a.archived && filter(a)).map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)} · ${SYM[a.currency]}</option>`).join('');
 const parseNum = v => parseFloat(String(v).replace(/\s/g, '').replace(',', '.')) || 0;
 
 // ---------- навігація ----------
+let catsAll = false, opsAll = false;
 let route = 'home', arg = null, monthOff = 0, monthView = 'fact', subsView = 'when', showArchived = false, selOp = null;
 function go() {
   const h = location.hash.slice(1) || 'home';
@@ -162,7 +169,7 @@ function factView(p) {
       <div class="bar" style="margin-top:6px"><i style="width:${w}%;background:${over ? 'var(--acc)' : 'var(--ink)'}"></i><b style="left:${100 / 1.3}%"></b></div></button>`;
   }).join('');
   const sp = m.inc > 0 ? Math.min(m.spent / m.inc, 1) : 0;
-  const cats = m.cats.slice(0, 10), cmx = cats[0]?.[1] || 1;
+  const cats = catsAll ? m.cats : m.cats.slice(0, 5), cmx = m.cats[0]?.[1] || 1;
   return `<div style="margin-top:14px">
     <div class="li" style="padding:6px 0"><span>надходження</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(m.inc, 'UAH', true)}</span></div>
     <div class="li" style="padding:6px 0"><span>витрати</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(-m.spent, 'UAH', true)}</span></div>
@@ -177,17 +184,18 @@ function factView(p) {
     <div style="margin-top:6px">${rows}</div>
     <div class="t" style="margin-top:6px">риска = план · помаранчевий = перевищено · тапни статтю, щоб відмітити «оплачено»</div>
     <div class="row" style="margin-top:22px"><span class="lbl" style="margin:0">Куди пішло</span>${S.settings.mono.token ? '<span class="chip">з mono ⟳</span>' : ''}</div>
-    <div style="margin-top:4px">${cats.length ? cats.map(([n, v], i) => `<div class="li" style="padding:7px 0"><span style="width:130px;font-size:14px">${esc(n)}</span><div style="flex:1;height:10px"><div style="width:${v / cmx * 100}%;height:100%;border-radius:5px;background:${i ? 'var(--ink)' : 'var(--acc)'}"></div></div><span class="money" style="font-size:14px;font-weight:700;width:70px;text-align:right">${num(v)}</span></div>`).join('') : '<div class="empty">Витрат за цей період ще немає</div>'}</div>${opsList(m)}`;
+    <div style="margin-top:4px">${cats.length ? cats.map(([n, v], i) => `<div class="li" style="padding:7px 0"><span style="width:130px;font-size:14px">${esc(n)}</span><div style="flex:1;height:10px"><div style="width:${v / cmx * 100}%;height:100%;border-radius:5px;background:${i ? 'var(--ink)' : 'var(--acc)'}"></div></div><span class="money" style="font-size:14px;font-weight:700;width:70px;text-align:right">${num(v)}</span></div>`).join('') : '<div class="empty">Витрат за цей період ще немає</div>'}</div>${m.cats.length > 5 ? `<button class="t" id="catsAll" style="margin-top:8px;font-size:13px">${catsAll ? 'згорнути ↑' : 'показати всі ' + m.cats.length + ' ↓'}</button>` : ''}${opsList(m)}`;
 }
 const KIND = { spent: '', inc: 'дохід', saved: 'заощадження', internal: 'між картками', incSaved: 'дохід → відклав' };
 function opsList(m) {
   if (!m.ops?.length) return '';
   let last = '';
-  return `<div class="row" style="margin-top:22px"><span class="lbl" style="margin:0">Операції</span><span class="t">${m.ops.length}</span></div><div style="margin-top:4px">` + m.ops.map(o => {
+  const shown = opsAll ? m.ops : m.ops.slice(0, 5);
+  return `<div class="row" style="margin-top:22px"><span class="lbl" style="margin:0">Операції</span><span class="t">${m.ops.length}</span></div><div style="margin-top:4px">` + shown.map(o => {
     const day = o.date !== last ? `<div class="t" style="margin-top:12px">${dshort(o.date)}</div>` : ''; last = o.date;
     const label = o.kind === 'spent' ? (o.type === 'expense' ? o.cat || 'Витрата' : 'Переказ') : KIND[o.kind];
     return day + `<div class="li" style="padding:7px 0;${o.kind === 'internal' ? 'opacity:.45' : ''}"><span style="flex:1;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.note || label)} <span class="t">· ${esc(label)}</span></span><b class="money" style="font-size:14px;margin-left:8px;color:${o.kind === 'saved' ? 'var(--acc)' : 'inherit'}">${money(o.uah, 'UAH', true)}</b></div>`;
-  }).join('') + '</div>';
+  }).join('') + '</div>' + (m.ops.length > 5 ? `<button class="t" id="opsAll" style="margin-top:8px;font-size:13px">${opsAll ? 'згорнути ↑' : 'показати всі ' + m.ops.length + ' ↓'}</button>` : '');
 }
 function planView(p) {
   const items = planItems(p);
@@ -206,7 +214,7 @@ function planView(p) {
 function accounts() {
   const act = st.activeAccounts(), arch = S.accounts.filter(a => a.archived);
   const linked = new Set(Object.values(S.settings.mono.cards || {}));
-  const row = a => `<a href="#acc/${a.id}" class="li" style="padding:9px 0;color:#1b1414;text-decoration:none"><span style="flex:1">${esc(a.name)}</span><span style="font-size:11px;width:74px">${linked.has(a.id) ? '<span class="chip" style="color:#ff5a1f;background:#1b1414">mono ⟳</span>' : GROUP[a.group] || ''}</span><b style="width:96px;text-align:right">${money(st.balance(a.id), a.currency)}</b></a>`;
+  const row = a => `<a href="#acc/${a.id}" class="li" style="padding:9px 0;color:#1b1414;text-decoration:none"><span style="flex:1;min-width:0">${esc(a.name)}<br><span style="font-size:11px;opacity:.65">${linked.has(a.id) ? 'mono ⟳' : GROUP[a.group] || ''}${a.main ? ' · основний' : ''}</span></span><b style="text-align:right;flex:none">${money(st.balance(a.id), a.currency)}</b></a>`;
   return `<div class="top"><span></span><button id="addAcc" style="font-size:28px;line-height:1">＋</button></div>
   <div class="H" style="font-size:clamp(44px,15.5vw,68px)">рахунки</div>
   <div style="font-size:clamp(34px,11vw,46px);font-weight:800;letter-spacing:-2px;margin-top:12px">${money(st.capitalUAH())}</div>
@@ -294,7 +302,9 @@ function subs() {
   return head + `<div style="margin-top:14px;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(56px,auto);gap:6px">
     ${a ? tile(a, 'grid-column:1/5;height:150px;background:var(--acc);color:#fff', true) : ''}
     ${b ? tile(b, 'grid-column:1/3;grid-row:span 2;background:var(--ink);color:var(--bg)', true) : ''}
-    ${rest.map((x, i) => tile(x, `background:${i < 2 ? '#b9b6ae' : 'var(--card)'};${i < 2 ? 'grid-row:span 2' : ''}`)).join('')}</div>
+    ${rest.filter(x => pct(x) >= 3).map((x, i) => tile(x, `background:${i < 2 ? '#b9b6ae' : 'var(--card)'};${i < 2 ? 'grid-row:span 2' : ''}`)).join('')}
+    ${(() => { const sm = rest.filter(x => pct(x) < 3); if (!sm.length) return ''; const sp = sm.reduce((t, x) => t + pct(x), 0);
+      return `<div style="grid-column:1/5;background:var(--card);border-radius:14px;padding:10px 12px"><div class="row"><b style="font-size:13px">ще ${sm.length}</b><b style="font-size:16px">${pf(sp)}</b></div><div style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px">${sm.map(x => `<button class="sub" data-id="${x.s.id}" style="font-size:12px">${esc(x.s.name)} <span class="t">${pf(pct(x))}</span></button>`).join('')}</div></div>`; })()}</div>
     <div class="t" style="margin-top:8px">площа = частка в місячній сумі; річні — поділені на 12</div>`;
 }
 
@@ -330,7 +340,7 @@ function monoScr() {
 // ---------- НАЛАШТУВАННЯ ----------
 function settings() {
   const s = S.settings;
-  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 13</span></div><div class="H" style="font-size:clamp(28px,10vw,56px)">налаштування</div>
+  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 14</span></div><div class="H" style="font-size:clamp(28px,10vw,56px)">налаштування</div>
   <div class="box" style="padding:4px 16px;margin-top:18px">
     <button class="li" id="sHide" style="width:100%"><span>Сховати суми</span><span class="t">${s.hide ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sLock" style="width:100%"><span>Вхід за Face ID</span><span class="t">${s.lock ? 'увімкнено' : 'вимкнено'} ›</span></button>
@@ -496,6 +506,8 @@ const bind = {
     on('#mNext', 'click', () => { monthOff = Math.min(0, monthOff + 1); render(); });
     on('#mSet', 'click', salarySheet);
     on('#pickMain', 'click', mainSheet);
+    on('#catsAll', 'click', () => { catsAll = !catsAll; render(); });
+    on('#opsAll', 'click', () => { opsAll = !opsAll; render(); });
     on('.step', 'click', e => { const b = S.budget.find(x => x.id === e.currentTarget.dataset.id); b.amount = Math.max(0, b.amount + +e.currentTarget.dataset.d); save(); render(); });
     on('.pname', 'click', e => { const id = e.currentTarget.dataset.id; if (id === 'subs') location.hash = '#subs'; else itemSheet(S.budget.find(x => x.id === id)); });
     on('#addItem', 'click', () => itemSheet());
