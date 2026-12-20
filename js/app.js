@@ -49,6 +49,49 @@ function go() {
   render();
 }
 window.addEventListener('hashchange', () => { selOp = null; go(); window.scrollTo(0, 0); });
+
+// ---------- свайпи між вкладками ----------
+const ORDER = ['home', 'month', 'accounts', 'more'];
+const PARENT = { acc: 'accounts', goals: 'more', subs: 'more', import: 'more', mono: 'more', settings: 'more' };
+let enterDir = 0;
+(() => {
+  let x0, y0, t0, dx = 0, mode = null;
+  const blocked = t => sheet.classList.contains('open') || document.body.classList.contains('locked') ||
+    t.closest('input,select,textarea,[data-noswipe]');
+  const set = (x, anim) => { app.style.transition = anim ? 'transform .22s ease, opacity .22s ease' : 'none'; app.style.transform = x ? `translateX(${x}px)` : ''; };
+  const target = d => { // d=+1 вліво (далі), -1 вправо (назад)
+    if (PARENT[route]) return d < 0 ? PARENT[route] : null;
+    const i = ORDER.indexOf(route); const j = i + d;
+    return i < 0 || j < 0 || j >= ORDER.length ? null : ORDER[j];
+  };
+  app.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || blocked(e.target)) { mode = 'off'; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); dx = 0; mode = null;
+  }, { passive: true });
+  app.addEventListener('touchmove', e => {
+    if (mode === 'off' || mode === 'v') return;
+    const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+    if (!mode) { if (Math.abs(mx) < 10 && Math.abs(my) < 10) return; mode = Math.abs(mx) > Math.abs(my) * 1.3 ? 'h' : 'v'; if (mode === 'v') return; }
+    e.preventDefault();
+    dx = mx; const ok = target(dx < 0 ? 1 : -1);
+    set(ok ? dx : dx * 0.18, false); // «упор» на краях
+  }, { passive: false });
+  app.addEventListener('touchend', () => {
+    if (mode !== 'h') { mode = null; return; }
+    mode = null;
+    const d = dx < 0 ? 1 : -1, to = target(d), fast = Math.abs(dx) / (Date.now() - t0) > 0.5;
+    if (to && (Math.abs(dx) > 80 || (fast && Math.abs(dx) > 30))) {
+      app.style.opacity = '0'; set(-d * innerWidth * 0.5, true);
+      setTimeout(() => { enterDir = d; location.hash = '#' + to; }, 180);
+    } else set(0, true);
+  });
+})();
+function slideIn() {
+  if (!enterDir) { app.style.transform = ''; app.style.opacity = ''; return; }
+  const d = enterDir; enterDir = 0;
+  app.style.transition = 'none'; app.style.transform = `translateX(${d * innerWidth * 0.35}px)`; app.style.opacity = '0';
+  requestAnimationFrame(() => requestAnimationFrame(() => { app.style.transition = 'transform .25s ease, opacity .25s ease'; app.style.transform = ''; app.style.opacity = ''; }));
+}
 const TAB = { home: 'home', month: 'month', accounts: 'accounts', acc: 'accounts', more: 'more', goals: 'more', subs: 'more', import: 'more', mono: 'more', settings: 'more' };
 
 function render() {
@@ -58,6 +101,7 @@ function render() {
   const fn = { home, month, accounts, acc, more, goals, subs, import: importScr, mono: monoScr, settings }[route] || home;
   app.innerHTML = fn();
   bind[route]?.();
+  slideIn();
 }
 
 // ---------- ГОЛОВНА ----------

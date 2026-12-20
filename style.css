@@ -3,7 +3,7 @@
   --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--bg);color:var(--ink);font-family:"Inter Display","Inter",-apple-system,"SF Pro Display",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-body{min-height:100dvh;overscroll-behavior-y:none}
+body{min-height:100dvh;overscroll-behavior-y:none;overflow-x:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input,select,textarea{font:inherit;color:inherit}
 #app{max-width:520px;margin:0 auto;padding:calc(var(--safe-t) + 14px) 22px calc(var(--safe-b) + 110px);position:relative;overflow-x:hidden;min-height:100dvh}
