@@ -167,7 +167,7 @@ function factView(p) {
     <div class="li" style="padding:6px 0"><span>отримав</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(m.inc, 'UAH', true)}</span></div>
     <div class="li" style="padding:6px 0"><span>витратив</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(-m.spent, 'UAH', true)}</span></div>
     <div class="li" style="padding:6px 0;border:0"><span>відклав</span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px;color:var(--acc)">${money(m.saved)}</span></div>
-    ${m.main ? `<div class="li" style="padding:6px 0;border-top:1px solid var(--line)"><span>залишок <span class="t">на основних</span></span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(m.rest)}</span></div>` : '<div class="t" style="margin-top:4px">Познач основні картки (Рахунки → картка → ✎ → «Основний»), і місяць рахуватиметься тільки по них.</div>'}</div>
+    ${m.main ? `<div class="li" style="padding:6px 0;border-top:1px solid var(--line)"><span>залишок <span class="t">на основних</span></span><span style="font-size:30px;font-weight:800;letter-spacing:-1.5px">${money(m.rest)}</span></div>` : '<button class="btn dark" id="pickMain" style="margin-top:10px">Обрати основні картки</button><div class="t" style="margin-top:6px">Місяць рахуватиметься тільки по них.</div>'}</div>
     <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:6px;background:var(--card)"><div style="width:${sp * 100}%;background:var(--ink)"></div><div style="width:${m.inc > 0 ? Math.min(m.saved / m.inc, 1 - sp) * 100 : 0}%;background:var(--acc)"></div></div>
     <div class="row t" style="margin-top:4px"><span>витрати ${m.inc >= 1000 ? Math.round(sp * 100) + '%' : '—'}</span><span id="fx"></span><span>відкладено ${m.inc >= 1000 ? Math.min(100, Math.max(0, Math.round(m.saved / m.inc * 100))) + '%' : '—'}</span></div>
     <div class="row" style="margin-top:22px"><span class="lbl" style="margin:0">План</span><span class="t">${days ? 'день ' + days : dshort(p.start) + ' – ' + dshort(p.end)}</span></div>
@@ -234,6 +234,7 @@ function acc() {
     <button class="li" id="ren2" style="width:100%"><span>Назва</span><span class="t">${esc(a.name)} ›</span></button>
     <button class="li" id="grp" style="width:100%"><span>Група</span><span class="t">${GROUP[a.group]} ›</span></button>
     <button class="li" id="sav" style="width:100%"><span>Рахуємо як «відкладено»</span><span class="t">${a.savings ? 'так' : 'ні'} ›</span></button>
+    <button class="li" id="mainT" style="width:100%"><span>Основний (рахуємо місяць)</span><span class="t">${a.main ? 'так' : 'ні'} ›</span></button>
     <button class="li" id="archive" style="width:100%;border:0"><span>${a.archived ? 'Повернути з архіву' : 'В архів'}</span><span class="t">›</span></button></div>
   ${!ops.length ? '<button class="btn line" id="delAcc" style="margin-top:12px">Видалити рахунок</button>' : ''}`;
 }
@@ -328,7 +329,7 @@ function monoScr() {
 // ---------- НАЛАШТУВАННЯ ----------
 function settings() {
   const s = S.settings;
-  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 8</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
+  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 9</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
   <div class="box" style="padding:4px 16px;margin-top:18px">
     <button class="li" id="sHide" style="width:100%"><span>Сховати суми</span><span class="t">${s.hide ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sLock" style="width:100%"><span>Вхід за Face ID</span><span class="t">${s.lock ? 'увімкнено' : 'вимкнено'} ›</span></button>
@@ -342,6 +343,19 @@ function settings() {
 
 // ---------- обробники ----------
 const on = (sel, ev, fn) => document.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
+function mainSheet() {
+  const accs = S.accounts.filter(a => !a.archived);
+  openSheet(`<h2>Основні картки</h2><div class="t">З них рахуємо отримав / витратив / відклав / залишок.</div>
+  ${accs.map(a => `<label class="li"><span>${esc(a.name)} <span class="t">${SYM[a.currency]}</span></span><input type="checkbox" data-m="${a.id}" ${a.main ? 'checked' : ''} style="width:22px;height:22px"></label>`).join('')}
+  ${field('Місяць почався', `<input type="date" id="d" value="${st.monthPeriod(0).start}">`)}
+  <button class="btn dark" id="ok" style="margin-top:12px">Готово</button>`, el => {
+    $('#ok', el).onclick = () => {
+      el.querySelectorAll('[data-m]').forEach(c => { const a = S.accounts.find(x => x.id === c.dataset.m); if (a) a.main = c.checked; });
+      const d = $('#d', el).value; if (d && d !== st.monthPeriod(0).start) S.settings.monthStarts = [...new Set([...(S.settings.monthStarts || []), d])];
+      monthOff = 0; save(); closeSheet(); render();
+    };
+  });
+}
 function salarySheet() {
   const p = st.monthPeriod(monthOff), list = [...(S.settings.monthStarts || [])].sort().reverse();
   openSheet(`<h2>Початок місяця</h2><div class="t">За замовчуванням місяць іде з 1 числа. Якщо ЗП прийшла в інший день, познач його, і місяць рахуватиметься від нього.</div>
@@ -479,6 +493,7 @@ const bind = {
     on('#mPrev', 'click', () => { if (st.monthPeriod(monthOff).hasPrev) { monthOff--; render(); } });
     on('#mNext', 'click', () => { monthOff = Math.min(0, monthOff + 1); render(); });
     on('#mSet', 'click', salarySheet);
+    on('#pickMain', 'click', mainSheet);
     on('.step', 'click', e => { const b = S.budget.find(x => x.id === e.currentTarget.dataset.id); b.amount = Math.max(0, b.amount + +e.currentTarget.dataset.d); save(); render(); });
     on('.pname', 'click', e => { const id = e.currentTarget.dataset.id; if (id === 'subs') location.hash = '#subs'; else itemSheet(S.budget.find(x => x.id === id)); });
     on('#addItem', 'click', () => itemSheet());
@@ -499,6 +514,7 @@ const bind = {
   acc() {
     const a = st.accById(arg); if (!a) return;
     on('#ren,#ren2,#grp,#sav', 'click', () => accSheet(a));
+    on('#mainT', 'click', () => { a.main = !a.main; save(); render(); });
     on('#archive', 'click', () => { a.archived = !a.archived; save(); render(); });
     on('#opIn', 'click', () => opSheet(a, 'in'));
     on('#opOut', 'click', () => opSheet(a, 'out'));
