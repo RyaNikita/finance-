@@ -1,0 +1,83 @@
+// Monobank personal API (лише читання). Ліміт: 1 запит на 60 с.
+import { S, uid, save, balance } from './store.js';
+
+const API = 'https://api.monobank.ua';
+const CUR = { 980: 'UAH', 840: 'USD', 978: 'EUR' };
+
+export const MCC = [
+  [[5411, 5412, 5422, 5441, 5451, 5462, 5499], 'Продукти'],
+  [[5811, 5812, 5813, 5814], 'Кафе та ресторани'],
+  [[5541, 5542, 5983, 5172], 'АЗС'],
+  [[4121], 'Таксі'],
+  [[4111, 4112, 4131, 4784, 7523], 'Транспорт'],
+  [[5912, 8011, 8021, 8031, 8041, 8042, 8043, 8049, 8050, 8062, 8071, 8099], "Здоров'я"],
+  [[5611, 5621, 5631, 5641, 5651, 5655, 5661, 5681, 5691, 5697, 5698, 5699, 5931, 5948], 'Одяг і взуття'],
+  [[4814, 4816, 4899, 5815, 5816, 5817, 5818, 7372], 'Цифрові сервіси'],
+  [[4900], 'Комуналка'],
+  [[5200, 5211, 5231, 5251, 5261, 5712, 5713, 5714, 5718, 5719, 5722], 'Дім'],
+  [[5732, 5734, 5045, 5946], 'Електроніка'],
+  [[7832, 7841, 7911, 7922, 7929, 7932, 7933, 7941, 7991, 7992, 7996, 7997, 7998, 7999], 'Розваги'],
+  [[3000, 4511, 4722, 7011, 3500], 'Подорожі'],
+  [[5641, 5945, 8211, 8220, 8241, 8244, 8249, 8299, 8351], 'Діти та освіта'],
+  [[5995, 742], 'Тварини'],
+  [[8398], 'Благодійність'],
+  [[5977, 7230, 7297, 7298], 'Краса'],
+];
+export function mccCat(mcc) {
+  for (const [list, name] of MCC) if (list.includes(mcc)) return name;
+  if (mcc >= 3000 && mcc <= 3999) return 'Подорожі';
+  return 'Інше';
+}
+const TRANSFER_MCC = [4829, 6010, 6011, 6012, 6538, 6540];
+
+async function call(path) {
+  const r = await fetch(API + path, { headers: { 'X-Token': S.settings.mono.token } });
+  if (r.status === 429) throw new Error('Монобанк просить зачекати хвилину (ліміт запитів).');
+  if (r.status === 403 || r.status === 401) throw new Error('Токен не підходить. Перевір його на api.monobank.ua.');
+  if (!r.ok) throw new Error('Монобанк відповів помилкою ' + r.status);
+  return r.json();
+}
+export async function clientInfo() {
+  const j = await call('/personal/client-info');
+  S.settings.mono.info = { name: j.name, accounts: j.accounts.map(a => ({ id: a.id, type: a.type, currency: CUR[a.currencyCode] || String(a.currencyCode), mask: (a.maskedPan?.[0] || '').slice(-4), balance: a.balance / 100, iban: a.iban })) };
+  S.settings.mono.infoAt = Date.now();
+  save();
+  return S.settings.mono.info;
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// Синхронізація: client-info + виписка по кожній прив'язаній картці (з паузами через ліміт)
+export async function sync(onStep = () => {}) {
+  const m = S.settings.mono;
+  if (!m.token) throw new Error('Спершу встав токен.');
+  onStep('Баланси карток…');
+  const info = await clientInfo();
+  const links = Object.entries(m.cards).filter(([, acc]) => acc);
+  const now = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < links.length; i++) {
+    const [cardId, accId] = links[i];
+    const card = info.accounts.find(a => a.id === cardId);
+    if (!card) continue;
+    const from = Math.max(m.lastByCard?.[cardId] || (now - 31 * 86400), now - 31 * 86400 + 3600);
+    onStep(`Чекаю ліміт банку… (${i + 1}/${links.length})`);
+    await wait(61000);
+    onStep(`Виписка картки •${card.mask}…`);
+    const items = await call(`/personal/statement/${cardId}/${from}/${now}`);
+    const have = new Set(S.ops.filter(o => o.src === 'mono').map(o => o.mid));
+    for (const t of items) {
+      if (have.has(t.id)) continue;
+      const amt = t.amount / 100;
+      const type = TRANSFER_MCC.includes(t.mcc) ? 'transfer' : amt > 0 ? 'income' : 'expense';
+      S.ops.push({ id: uid(), mid: t.id, src: 'mono', acc: accId, amt, type,
+        cat: type === 'expense' ? mccCat(t.mcc) : type === 'income' ? 'Дохід' : 'Переказ',
+        date: new Date(t.time * 1000).toISOString().slice(0, 10), note: t.description || '' });
+    }
+    m.lastByCard = m.lastByCard || {}; m.lastByCard[cardId] = now;
+    // звіряємо баланс із банком
+    const diff = Math.round((card.balance - balance(accId)) * 100) / 100;
+    if (Math.abs(diff) >= 0.01) S.ops.push({ id: uid(), src: 'mono', acc: accId, amt: diff, type: 'adjust', date: new Date().toISOString().slice(0, 10), note: 'Звірка з Монобанком' });
+  }
+  S.ops.sort((a, b) => a.date < b.date ? -1 : 1);
+  m.last = Date.now();
+  save();
+}
