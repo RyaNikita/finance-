@@ -116,14 +116,14 @@ function home() {
   const capU = st.capitalUAH();
   const cap = capU / st.rate(cur);
   const others = ['UAH', 'USD', 'EUR'].filter(c => c !== cur).map(c => money(capU / st.rate(c), c)).join(' · ');
-  const yrs = st.yearly().slice(-4);
+  const yrs = st.yearly().slice(-4).map(y => ({ ...y, cap: y.cap / st.rate(cur) }));
   const mx = Math.max(...yrs.map(y => y.cap), 1);
   const bars = yrs.map((y, i) => {
     const h = Math.max(y.cap, 0) / mx * 190 + 24, last = i === yrs.length - 1;
     const prev = i ? yrs[i - 1].cap : null;
     const g = prev > 0 ? Math.round((y.cap / prev - 1) * 100) : null;
     return `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%">
-      <div class="money" style="font-size:${last ? 18 : 14}px;font-weight:700;letter-spacing:-.5px;margin-bottom:6px">${short(y.cap)}</div>
+      <div class="money" style="font-size:${last ? 18 : 14}px;font-weight:700;letter-spacing:-.5px;margin-bottom:6px">${short(y.cap)}${cur === 'UAH' ? '' : ' ' + SYM[cur]}</div>
       <div style="height:${h}px;border-radius:18px;background:${last ? 'var(--acc)' : 'var(--ink)'};display:flex;align-items:flex-end;padding:10px;color:#fff;font-size:12px">${g !== null ? (g >= 0 ? '+' : '') + g + '%' : ''}</div>
       <div class="t" style="margin-top:6px">${y.year}</div></div>`;
   }).join('');

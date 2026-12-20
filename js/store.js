@@ -131,7 +131,7 @@ export const today = () => iso(new Date());
 export function salaryDates() {
   const min = S.settings.salaryMin || 0;
   const byDay = {};
-  for (const o of S.ops) if (o.type === 'income') byDay[o.date] = (byDay[o.date] || 0) + toUAH(o.amt, accById(o.acc)?.currency || 'UAH');
+  for (const o of S.ops) if (o.type === 'income' && o.src !== 'saldo' && !isJar(o)) byDay[o.date] = (byDay[o.date] || 0) + toUAH(o.amt, accById(o.acc)?.currency || 'UAH');
   const days = Object.keys(byDay).filter(d => byDay[d] >= min).sort();
   const out = [];
   for (const d of days) {
@@ -159,14 +159,17 @@ export function monthPeriod(offset = 0) {
   const e = new Date(d); e.setMonth(e.getMonth() + 1); e.setDate(0);
   return { start: iso(d), end: offset < 0 ? iso(e) : null, bySalary: false, hasPrev: true, hasNext: offset < 0 };
 }
+// Рухи в/з банки Монобанку — це «відклав», а не дохід/витрата
+export const isJar = o => /банк[уиі]\s*«|зняття банки|^Поповнення «|^На «|^З «/i.test(o.note || '') && o.src !== 'manual';
 const inP = (o, p) => o.date >= p.start && (!p.end || o.date <= p.end);
 export function monthStats(p) {
   let inc = 0, spent = 0, saved = 0; const cats = {};
   for (const o of S.ops) {
-    if (!inP(o, p)) continue;
+    if (!inP(o, p) || o.src === 'saldo') continue; // історія Saldo — лише для балансів, місяць рахуємо з Моно і ручних записів
     const a = accById(o.acc); if (!a) continue;
     const v = toUAH(o.amt, a.currency);
-    if (o.type === 'income') inc += v;
+    if (o.type !== 'init' && o.type !== 'adjust' && isJar(o)) saved -= v;
+    else if (o.type === 'income') inc += v;
     else if (o.type === 'expense') { spent -= v; const c = o.cat || 'Без категорії'; cats[c] = (cats[c] || 0) - v; }
     else if (o.type === 'transfer' && a.savings) saved += v;
   }
