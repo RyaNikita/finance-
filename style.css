@@ -37,6 +37,7 @@ body.orange{background:#ff5a1f}
 .bar>b{position:absolute;top:-4px;width:2px;height:18px;background:var(--ink)}
 .empty{padding:30px 0;color:var(--mut);text-align:center;font-size:15px}
 .neg{color:var(--acc)}
+.money{transition:filter .25s ease}
 .hide .money{filter:blur(9px);user-select:none}
 /* tab bar */
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:linear-gradient(transparent,var(--bg) 35%);padding:26px 22px calc(var(--safe-b) + 18px)}

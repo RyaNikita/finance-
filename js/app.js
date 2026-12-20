@@ -84,8 +84,8 @@ function home() {
       <div class="t" style="margin-top:6px">${y.year}</div></div>`;
   }).join('');
   const split = st.currencySplit().map((r, i) => `<div class="li" style="padding:9px 0"><span style="font-size:${i ? 26 : 34}px;font-weight:${i ? 600 : 800};letter-spacing:-1.5px;width:100px">${Math.round(r.pct * 100)}%</span><span class="sm" style="flex:1">${esc(r.names.slice(0, 3).join(', ').toLowerCase())}${r.names.length > 3 ? '…' : ''}</span><span>${SYM[r.cur]}</span></div>`).join('');
-  return blobs + `<div class="top"><span>капітал</span><span>курс нбу · ${esc(S.rates.date || '—')} <button id="eye" style="margin-left:8px">${S.settings.hide ? '◡' : '◉'}</button></span></div>
-  <div class="big" style="margin-top:26px">${m$(num(cap))}<span class="cur"> ${SYM[cur]}</span></div>
+  return blobs + `<div class="top"><span>капітал</span><span>курс нбу · ${esc(S.rates.date || '—')}</span></div>
+  <div class="big" id="capTap" style="margin-top:26px;cursor:pointer;-webkit-tap-highlight-color:transparent">${m$(num(cap))}<span class="cur"> ${SYM[cur]}</span></div>
   <div class="row" style="margin-top:14px"><div style="display:flex;gap:6px">${['UAH', 'USD', 'EUR'].map(c => `<button class="pill ${c === cur ? 'on' : ''}" data-cur="${c}">${SYM[c]}</button>`).join('')}</div><span style="font-size:15px">${others}</span></div>
   <div style="display:flex;align-items:flex-end;gap:8px;height:250px;margin-top:26px">${bars}</div>
   <div style="border-top:1px solid var(--line);margin-top:14px"></div>${split}`;
@@ -416,7 +416,7 @@ function itemSheet(b) {
 const bind = {
   home() {
     on('[data-cur]', 'click', e => { S.settings.disp = e.currentTarget.dataset.cur; save(); render(); });
-    on('#eye', 'click', () => { S.settings.hide = !S.settings.hide; save(); render(); });
+    on('#capTap', 'click', () => { S.settings.hide = !S.settings.hide; save(); document.body.classList.toggle('hide', S.settings.hide); });
     on('#addAcc', 'click', () => accSheet());
   },
   month() {
