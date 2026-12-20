@@ -318,7 +318,7 @@ function monoScr() {
 // ---------- НАЛАШТУВАННЯ ----------
 function settings() {
   const s = S.settings;
-  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
+  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 5</span></div><div class="H" style="font-size:clamp(40px,13vw,56px)">налаштування</div>
   <div class="box" style="padding:4px 16px;margin-top:18px">
     <button class="li" id="sHide" style="width:100%"><span>Сховати суми</span><span class="t">${s.hide ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sLock" style="width:100%"><span>Вхід за Face ID</span><span class="t">${s.lock ? 'увімкнено' : 'вимкнено'} ›</span></button>
