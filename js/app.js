@@ -355,7 +355,7 @@ function monoScr() {
 // ---------- НАЛАШТУВАННЯ ----------
 function settings() {
   const s = S.settings;
-  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 16</span></div><div class="H" style="font-size:clamp(28px,10vw,56px)">налаштування</div>
+  return blobsSoft + `<div class="top"><a href="#more">‹ ще</a><span class="t">версія 17</span></div><div class="H" style="font-size:clamp(28px,10vw,56px)">налаштування</div>
   <div class="box" style="padding:4px 16px;margin-top:18px">
     <button class="li" id="sHide" style="width:100%"><span>Сховати суми</span><span class="t">${s.hide ? 'увімкнено' : 'вимкнено'} ›</span></button>
     <button class="li" id="sLock" style="width:100%"><span>Вхід за Face ID</span><span class="t">${s.lock ? 'увімкнено' : 'вимкнено'} ›</span></button>
@@ -598,11 +598,7 @@ const bind = {
       S.settings.mono.cards[cid] = v || undefined; save(); render();
     });
     on('#salary', 'click', salarySheet);
-    on('#sync', 'click', async e => {
-      e.target.disabled = true;
-      try { await mono.sync(m => { const el = $('#syncMsg'); if (el) el.textContent = m; }); toast('Синхронізовано'); render(); }
-      catch (err) { toast(err.message || 'Помилка синхронізації', 4000); e.target.disabled = false; }
-    });
+    on('#sync', 'click', () => { autoSync(true); toast('Синхронізую у фоні — можна йти далі'); });
   },
   settings() {
     on('#sHide', 'click', () => { S.settings.hide = !S.settings.hide; save(); render(); });
@@ -636,19 +632,37 @@ const bind = {
   },
 };
 
+// ---------- автосинхронізація з Моно (у фоні, поки застосунок відкритий) ----------
+let syncing = false;
+const bar = document.createElement('div'); bar.id = 'syncBar'; document.body.appendChild(bar);
+function showBar(t, done, total) { bar.innerHTML = t ? `<span>⟳ ${esc(t)}</span>${total ? `<i style="width:${done / total * 100}%"></i>` : ''}` : ''; bar.classList.toggle('on', !!t); }
+async function autoSync(force = false) {
+  const m = S.settings.mono;
+  if (syncing || !m.token || !Object.values(m.cards || {}).some(Boolean)) return;
+  if (!force && Date.now() - (m.last || 0) < 10 * 60e3) return;
+  syncing = true;
+  try {
+    await mono.sync((t, d, n, step) => { showBar('синхронізую · ' + t, d, n); if (step || d === 0) safeRender(); }, { force });
+    showBar(''); safeRender();
+  } catch (e) { showBar(''); if (force) toast(e.message || 'Помилка синхронізації', 4000); }
+  syncing = false;
+}
+function safeRender() { if (!document.activeElement?.matches('input,select,textarea') && !sheet.classList.contains('open') && !$('#lock').classList.contains('on')) { const y = scrollY; render(); scrollTo(0, y); } }
+
 // ---------- блокування ----------
 let hiddenAt = 0;
 async function unlock() {
   try {
     const id = Uint8Array.from(atob(S.settings.lock.id), c => c.charCodeAt(0));
     await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id }], userVerification: 'required', timeout: 60000 } });
-    $('#lock').classList.remove('on');
+    $('#lock').classList.remove('on'); autoSync();
   } catch { $('#lockmsg').textContent = 'Не вдалося. Спробуй ще раз.'; }
 }
 $('#unlock').addEventListener('click', unlock);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
   else if (S.settings.lock && Date.now() - hiddenAt > 60000) $('#lock').classList.add('on');
+  if (!document.hidden) autoSync();
 });
 
 // ---------- старт ----------
@@ -656,6 +670,7 @@ document.addEventListener('visibilitychange', () => {
   await st.load();
   if (S.settings.lock) $('#lock').classList.add('on');
   go();
+  if (!S.settings.lock) autoSync();
   if (!S.rates.date || S.rates.fetchedAt < Date.now() - 6 * 3600e3 || !S.rates.fetchedAt) {
     if (await st.refreshRates()) { S.rates.fetchedAt = Date.now(); save(); render(); }
   }

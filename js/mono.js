@@ -65,21 +65,31 @@ export function reclassify() {
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // Синхронізація: client-info + виписка по кожній прив'язаній картці (з паузами через ліміт)
-export async function sync(onStep = () => {}) {
+// Синхронізація: баланси одразу, виписки по черзі з паузами (ліміт банку 1 запит/хв).
+// Можна переривати: що не встигли — догрузиться наступного разу.
+const FRESH = 10 * 60e3;
+async function stmtSlot() { // чекаємо, поки мине хвилина з попереднього запиту виписки
+  const m = S.settings.mono, left = (m.lastStmtAt || 0) + 61000 - Date.now();
+  if (left > 0) await wait(left);
+  m.lastStmtAt = Date.now(); save();
+}
+export async function sync(onStep = () => {}, { force = false } = {}) {
   const m = S.settings.mono;
   if (!m.token) throw new Error('Спершу встав токен.');
-  onStep('Баланси…');
-  const info = await clientInfo();
-  reconcile(info); // баланси правильні одразу, навіть якщо виписки далі перерветься
-  const links = Object.entries(m.cards).filter(([cid, acc]) => acc && info.accounts.some(a => a.id === cid));
-  const now = Math.floor(Date.now() / 1000);
+  onStep('баланси…', 0, 0);
+  const info = (!force && m.info && Date.now() - (m.infoAt || 0) < 61000) ? m.info : await clientInfo();
+  reconcile(info); // баланси правильні одразу
+  const isMain = id => S.accounts.find(a => a.id === id)?.main;
+  const links = Object.entries(m.cards).filter(([cid, acc]) => acc && info.accounts.some(a => a.id === cid))
+    .filter(([cid]) => force || Date.now() - (m.lastByCard?.[cid] || 0) * 1000 > FRESH) // свіжі пропускаємо — так і «продовжуємо з того ж місця»
+    .sort(([, a], [, b]) => (isMain(b) ? 1 : 0) - (isMain(a) ? 1 : 0)); // спершу основні
   for (let i = 0; i < links.length; i++) {
     const [cardId, accId] = links[i];
     const card = info.accounts.find(a => a.id === cardId);
+    const now = Math.floor(Date.now() / 1000);
     const from = Math.max(m.lastByCard?.[cardId] || (now - 31 * 86400), now - 31 * 86400 + 3600);
-    onStep(`Баланси оновлено. Виписки: чекаю ліміт банку… (${i + 1}/${links.length})`);
-    await wait(61000);
-    onStep(`Виписка ${card.type === 'jar' ? 'банки «' + card.title + '»' : 'картки •' + card.mask}…`);
+    onStep(`виписки ${i + 1}/${links.length}`, i, links.length);
+    await stmtSlot();
     const items = await call(`/personal/statement/${cardId}/${from}/${now}`);
     const have = new Set(S.ops.filter(o => o.src === 'mono').map(o => o.mid));
     for (const t of items) {
@@ -95,9 +105,11 @@ export async function sync(onStep = () => {}) {
     }
     m.lastByCard = m.lastByCard || {}; m.lastByCard[cardId] = now;
     reconcile(info);
+    reclassify();
+    S.ops.sort((a, b) => a.date < b.date ? -1 : 1);
+    save();
+    onStep(`виписки ${i + 1}/${links.length}`, i + 1, links.length, true);
   }
-  reclassify();
-  S.ops.sort((a, b) => a.date < b.date ? -1 : 1);
   m.last = Date.now();
   save();
 }

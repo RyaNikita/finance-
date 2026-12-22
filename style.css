@@ -70,3 +70,6 @@ body.orange #tabs a{color:#1b141488}body.orange #tabs a.on{color:#1b1414}body.or
 #sheet .pan #ok{position:sticky;bottom:calc(-1 * (var(--safe-b) + 22px));box-shadow:0 0 0 12px var(--bg),0 14px 0 12px var(--bg)}
 input[type=checkbox]{accent-color:var(--ink);flex:none}
 #sheet .pan::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:-8px auto 12px}
+#syncBar{position:fixed;left:0;right:0;top:0;z-index:30;padding:calc(var(--safe-t) + 2px) 22px 4px;font-size:11px;color:var(--mut);background:linear-gradient(var(--bg) 70%,transparent);transform:translateY(-100%);transition:transform .25s;pointer-events:none}
+#syncBar.on{transform:none}
+#syncBar i{display:block;height:2px;background:var(--acc);margin-top:3px;border-radius:1px;transition:width .4s}
