@@ -25,6 +25,7 @@ export const DEFAULT_SUBS = [
   { name: 'Sport Life', amount: 2021.45, currency: 'UAH', day: 21, period: 'month', until: '2027-05-21', note: 'розстрочка' },
   { name: 'Google AI Pro', amount: 574.99, currency: 'UAH', day: 7, period: 'month' },
   { name: 'Netflix', amount: 370.68, currency: 'UAH', day: 7, period: 'month' },
+  { name: 'Megogo', amount: 250, currency: 'UAH', day: 26, period: 'month' },
   { name: 'YouTube Premium', amount: 8.49, currency: 'USD', day: 30, period: 'month' },
   { name: 'STRUM', amount: 100, currency: 'UAH', day: 22, period: 'month', note: 'донат' },
   { name: 'Getcontact', amount: 1.99, currency: 'USD', day: 5, period: 'month' },
@@ -57,6 +58,9 @@ export async function load() {
   const d = await idbGet('state');
   if (d) S = Object.assign(fresh(), d);
   S.settings = Object.assign(fresh().settings, S.settings);
+  // разові доповнення списку підписок у вже встановленому застосунку
+  const mig = S.settings.migrated = S.settings.migrated || {};
+  if (!mig.megogo) { if (!S.subs.some(x => /megogo|мегого/i.test(x.name))) S.subs.push({ id: uid(), name: 'Megogo', amount: 250, currency: 'UAH', day: 26, period: 'month' }); mig.megogo = 1; save(); }
   return S;
 }
 let saveT;
